@@ -240,9 +240,21 @@ describe('MenuItem', () => {
       render(<MenuItem name="Edit" Icon={TestEditIcon} handleClick={handleClick} />)
 
       // Act
-      await user.click(screen.getByText('Edit'))
+      await user.click(screen.getByRole('button', { name: 'Edit' }))
 
       // Assert
+      expect(handleClick).toHaveBeenCalledTimes(1)
+    })
+
+    it('should be reachable and activate with the keyboard', async () => {
+      const user = userEvent.setup()
+      const handleClick = vi.fn()
+      render(<MenuItem name="Edit" Icon={TestEditIcon} handleClick={handleClick} />)
+
+      await user.tab()
+      expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus()
+
+      await user.keyboard('{Enter}')
       expect(handleClick).toHaveBeenCalledTimes(1)
     })
 
