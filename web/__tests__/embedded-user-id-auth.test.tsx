@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import * as React from 'react'
 import CheckCode from '@/app/(shareLayout)/webapp-signin/check-code/page'
 import MailAndCodeAuth from '@/app/(shareLayout)/webapp-signin/components/mail-and-code-auth'
@@ -6,6 +7,7 @@ import MailAndPasswordAuth from '@/app/(shareLayout)/webapp-signin/components/ma
 
 const replaceMock = vi.fn()
 const backMock = vi.fn()
+const pushMock = vi.fn()
 const useSearchParamsMock = vi.fn(() => new URLSearchParams())
 
 vi.mock('@/next/navigation', () => ({
@@ -13,6 +15,7 @@ vi.mock('@/next/navigation', () => ({
   useRouter: vi.fn(() => ({
     replace: replaceMock,
     back: backMock,
+    push: pushMock,
   })),
   useSearchParams: () => useSearchParamsMock(),
 }))
@@ -137,6 +140,31 @@ describe('embedded user id propagation in authentication flows', () => {
       expect(replaceMock).toHaveBeenCalledWith('/')
     })
     expect(sendWebAppEMailLoginCodeMock).not.toHaveBeenCalled()
+  })
+
+  it('submits the email code request through the native form', async () => {
+    const user = userEvent.setup()
+    const params = new URLSearchParams()
+    params.set('redirect_url', encodeURIComponent('/chatbot/test-app'))
+    useSearchParamsMock.mockReturnValue(params)
+    sendWebAppEMailLoginCodeMock.mockResolvedValue({ result: 'success', data: 'token-abc' })
+
+    render(<MailAndCodeAuth />)
+
+    const emailInput = screen.getByRole('textbox', { name: 'login.email' })
+    const submitButton = screen.getByRole('button', { name: 'login.signup.verifyMail' })
+
+    expect(emailInput).toHaveAttribute('name', 'email')
+    expect(emailInput).toHaveAttribute('autocomplete', 'email')
+    expect(emailInput).toHaveAttribute('spellcheck', 'false')
+    expect(submitButton).toHaveAttribute('type', 'submit')
+
+    await user.type(emailInput, 'user@example.com{Enter}')
+
+    await waitFor(() => {
+      expect(sendWebAppEMailLoginCodeMock).toHaveBeenCalledTimes(1)
+    })
+    expect(pushMock).toHaveBeenCalledWith(expect.stringContaining('/webapp-signin/check-code?'))
   })
 
   it('passes embedded user id when verifying email code', async () => {
